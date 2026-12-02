@@ -57,7 +57,7 @@ class GenerateDescriptionActionTest extends TestCase
      * @throws ExceptionInterface
      */
     #[Test]
-    public function returnsJsonResponseContainingViolations(): void
+    public function returnsJsonErrorResponseContainingViolations(): void
     {
         $dto = $this->createMock(UuidInputDTO::class);
         $dto

@@ -4,6 +4,7 @@ namespace App\Presentation\Action\Photograph;
 
 use App\Application\Query\Photograph\GenerateDescriptionForKnownPhotographUuidQuery;
 use App\Presentation\DTO\Photograph\UuidInputDTO;
+use App\Presentation\Response\JsonErrorResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -12,7 +13,6 @@ use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[IsGranted('ROLE_ADMIN', statusCode: 423)]
@@ -35,7 +35,7 @@ class GenerateDescriptionAction
 
         $violations = $this->validator->validate($query);
         if (count($violations) > 0) {
-            return $this->buildJsonResponseForViolations($violations);
+            return JsonErrorResponse::fromViolations($violations);
         }
 
         $envelope = $this->bus->dispatch($query);
@@ -48,24 +48,5 @@ class GenerateDescriptionAction
         return new JsonResponse([
             'description' => $description,
         ]);
-    }
-
-    private function buildJsonResponseForViolations(ConstraintViolationListInterface $violations): JsonResponse
-    {
-        $violationMessages = [];
-        foreach ($violations as $violation) {
-            $violationMessages[] = $violation->getMessage();
-        }
-
-        return new JsonResponse(
-            data: ['errors' => array_reduce(
-                array: $violationMessages,
-                callback: static function(string $carry, string $violationMessage) {
-                    return $carry . $violationMessage . '. ';
-                },
-                initial: '',
-            )],
-            status: 422,
-        );
     }
 }
