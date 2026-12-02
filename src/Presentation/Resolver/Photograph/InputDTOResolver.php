@@ -23,6 +23,23 @@ class InputDTOResolver implements ValueResolverInterface
             return [];
         }
 
+        $contentType = $request->headers->get('Content-Type');
+        if ($contentType === 'application/json') {
+            throw new UnsupportedMediaTypeHttpException(
+                'File uploads are not allowed with Content-Type: application/json. Use multipart/form-data instead.'
+            );
+        }
+
+        yield InputDTO::create(
+            uuid: $request->request->get('uuid'),
+            title: $request->request->get('title'),
+            description: $request->request->get('description'),
+            file: $this->getFile($request),
+        );
+    }
+
+    private function getFile(Request $request): UploadedFile
+    {
         $fileBag = $request->files;
 
         /** @var $file UploadedFile|null */
@@ -35,22 +52,6 @@ class InputDTOResolver implements ValueResolverInterface
             );
         }
 
-        $contentType = $request->headers->get('Content-Type');
-        if ($contentType === 'application/json') {
-            throw new UnsupportedMediaTypeHttpException(
-                'File uploads are not allowed with Content-Type: application/json. Use multipart/form-data instead.'
-            );
-        }
-
-        $uuid = $request->request->get('uuid');
-        $title = $request->request->get('title');
-        $description = $request->request->get('description');
-
-        yield InputDTO::create(
-            uuid: $uuid,
-            title: $title,
-            description: $description,
-            file: $file,
-        );
+        return $file;
     }
 }

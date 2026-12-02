@@ -6,13 +6,14 @@ use App\Application\Commands\Photograph\CreateCommand;
 use App\Domain\Entity\Photograph;
 use App\Presentation\DTO\Photograph\InputDTO;
 use App\Presentation\DTO\Photograph\OutputDTO;
+use App\Presentation\Response\JsonErrorResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[IsGranted('ROLE_ADMIN', statusCode: 423)]
@@ -23,8 +24,10 @@ class CreateAction
         private ValidatorInterface $validator,
     ) {}
 
+
     /**
      * @throws ExceptionInterface
+     * @throws HttpException
      */
     public function __invoke(InputDTO $dto): JsonResponse
     {
@@ -37,46 +40,16 @@ class CreateAction
 
         $violations = $this->validator->validate($createCommand);
         if (count($violations) > 0) {
-            return $this->buildJsonResponseForViolations($violations);
+            return JsonErrorResponse::fromViolations($violations);
         }
 
         $envelope = $this->bus->dispatch($createCommand);
-        $handled = $envelope->last(HandledStamp::class);
-        $photograph = $handled?->getResult();
+        $photograph = $envelope->last(HandledStamp::class)?->getResult();
 
         if (!$photograph instanceof Photograph) {
-            return new JsonResponse(
-                data: ['errors' => 'Something went wrong while creating the photograph.'],
-                status: Response::HTTP_CONFLICT,
-            );
+            throw new HttpException(Response::HTTP_INTERNAL_SERVER_ERROR, 'Something went wrong while creating the photograph.');
         }
 
-        return new JsonResponse(new OutputDTO(
-            uuid: $photograph->uuid()?->__toString(),
-            title: $photograph->title()->__toString(),
-            description: $photograph->description()?->__toString(),
-            filePath: $photograph->filePath()->__toString(),
-            createdAt: $photograph->createdAt()->format('Y-m-d H:i:s'),
-            updatedAt: $photograph->updatedAt()->format('Y-m-d H:i:s'),
-        ));
-    }
-
-    private function buildJsonResponseForViolations(ConstraintViolationListInterface $violations): JsonResponse
-    {
-        $violationMessages = [];
-        foreach ($violations as $violation) {
-            $violationMessages[] = $violation->getMessage();
-        }
-
-        return new JsonResponse(
-            data: ['errors' => array_reduce(
-                array: $violationMessages,
-                callback: static function($carry, string $item) {
-                    return $carry . $item . '.';
-                },
-                initial: '',
-            )],
-            status: 422,
-        );
+        return new JsonResponse(OutputDTO::fromPhotograph($photograph));
     }
 }

@@ -30,16 +30,7 @@ class GetAllAction
 
         $outputDTOs = [];
         foreach ($photographs as $photograph) {
-            $outputDTO = new OutputDTO(
-                uuid: $photograph->uuid()?->__toString(),
-                title: $photograph->title()->__toString(),
-                description: $photograph->description()?->__toString(),
-                filePath: $photograph->filePath()->__toString(),
-                createdAt: $photograph->createdAt()->format('Y-m-d H:i:s'),
-                updatedAt: $photograph->updatedAt()->format('Y-m-d H:i:s'),
-            );
-
-            $outputDTOs[] = $outputDTO;
+            $outputDTOs[] = OutputDTO::fromPhotograph($photograph);
         }
 
         return new JsonResponse($outputDTOs);

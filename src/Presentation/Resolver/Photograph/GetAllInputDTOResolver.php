@@ -47,16 +47,10 @@ class GetAllInputDTOResolver implements ValueResolverInterface
 
     private function resolveSortField(Request $request): ?PhotographSortField
     {
-        $sortField = null;
-
-        $contentType = $request->headers->get('Content-Type');
-        if ($contentType === 'application/json') {
-            $sortField = $request->getPayload()->get('sortField');
-        }
-
-        if ($sortField === null) {
-            $sortField = $request->query->get('sortField');
-        }
+        $sortField = match ($request->headers->get('Content-Type')) {
+            'application/json' => $request->getPayload()->get('sortField'),
+            default => $request->query->get('sortField'),
+        };
 
         if (!$sortField) {
             return null;
@@ -75,16 +69,10 @@ class GetAllInputDTOResolver implements ValueResolverInterface
 
     private function resolveSortDirection(Request $request): ?PhotographSortDirection
     {
-        $sortDirection = null;
-
-        $contentType = $request->headers->get('Content-Type');
-        if ($contentType === 'application/json') {
-            $sortDirection = $request->getPayload()->get('sortDirection');
-        }
-
-        if ($sortDirection === null) {
-            $sortDirection = $request->query->get('sortDirection');
-        }
+        $sortDirection = match ($request->headers->get('Content-Type')) {
+            'application/json' => $request->getPayload()->get('sortDirection'),
+            default => $request->query->get('sortDirection'),
+        };
 
         if (!$sortDirection) {
             return null;

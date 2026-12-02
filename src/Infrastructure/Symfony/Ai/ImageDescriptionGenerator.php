@@ -16,6 +16,7 @@ use Symfony\AI\Platform\Message\Content\Image;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\Result\DeferredResult;
 
 class ImageDescriptionGenerator implements ImageDescriptionGeneratorInterface
 {
@@ -50,33 +51,14 @@ class ImageDescriptionGenerator implements ImageDescriptionGeneratorInterface
         }
 
         $image = new Image($bytes, $this->filePathReader->mimeType($filePath));
-        $messageBag = new MessageBag(Message::ofUser(self::PROMPT, $image));
-
         $deferredResult = $this->platform->invoke(
             model: $this->model,
-            input: $messageBag,
+            input: new MessageBag(Message::ofUser(self::PROMPT, $image)),
             options: $this->options,
         );
 
-        try {
-            $text = $deferredResult->asText();
-        } catch (RateLimitExceededException $exception) {
-            throw new ImageDescriptionGenerationFailureException(
-                reason: ImageDescriptionGenerationFailureReason::ProviderBusy,
-                retryAfter: $exception->getRetryAfter(),
-                previous: $exception,
-            );
-        } catch (ServerException $exception) {
-            throw new ImageDescriptionGenerationFailureException(
-                reason: ImageDescriptionGenerationFailureReason::ProviderUnavailable,
-                previous: $exception,
-            );
-        }
-
-        $description = $this->sentenceTruncator->truncate(
-            text: $text,
-            maxLength: self::MAX_DESCRIPTION_LENGTH
-        );
+        $description = $this->getDescription($deferredResult)
+            |> (fn(string $description) => $this->sentenceTruncator->truncate($description, self::MAX_DESCRIPTION_LENGTH));
 
         return new Description($description);
     }
@@ -91,5 +73,23 @@ class ImageDescriptionGenerator implements ImageDescriptionGeneratorInterface
     private function exceedsImageLimit(string $bytes): bool
     {
         return $this->maxImageBytes !== null && 4 * intdiv(strlen($bytes) + 2, 3) > $this->maxImageBytes;
+    }
+
+    private function getDescription(DeferredResult $deferredResult): string
+    {
+        try {
+            return $deferredResult->asText();
+        } catch (RateLimitExceededException $exception) {
+            throw new ImageDescriptionGenerationFailureException(
+                reason: ImageDescriptionGenerationFailureReason::ProviderBusy,
+                retryAfter: $exception->getRetryAfter(),
+                previous: $exception,
+            );
+        } catch (ServerException $exception) {
+            throw new ImageDescriptionGenerationFailureException(
+                reason: ImageDescriptionGenerationFailureReason::ProviderUnavailable,
+                previous: $exception,
+            );
+        }
     }
 }

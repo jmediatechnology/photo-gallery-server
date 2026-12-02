@@ -29,16 +29,14 @@ class DownloadInputDTOResolver implements ValueResolverInterface
      */
     private function resolveUuids(Request $request): array
     {
-        $uuids = array_map(
-            callback: static fn (string $id): string => strtolower(trim($id)),
-            array: explode(self::SEPARATOR, $request->query->getString('uuids')),
-        );
+        $uuids = explode(self::SEPARATOR, $request->query->getString('uuids'))
+            |> (fn (array $x) => array_map(trim(...), $x))
+            |> (fn (array $x) => array_map(strtolower(...), $x))
+            |> (fn (array $x) => array_filter($x, fn ($uuid) => $uuid !== ''))
+            |> array_unique(...)
+            |> array_values(...)
+        ;
 
-        $nonEmptyUuids = array_filter(
-            array: $uuids,
-            callback: static fn (string $uuid): bool => $uuid !== '',
-        );
-
-        return array_values(array_unique($nonEmptyUuids));
+        return $uuids;
     }
 }

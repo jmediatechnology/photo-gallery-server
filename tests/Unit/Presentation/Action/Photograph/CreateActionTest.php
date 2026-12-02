@@ -8,7 +8,7 @@ use App\Presentation\DTO\Photograph\InputDTO;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -21,8 +21,11 @@ class CreateActionTest extends TestCase
      * @throws ExceptionInterface
      */
     #[Test]
-    public function returnsSomethingWentWrongWhenValueIsNotInstanceOfChangePhotographStatus(): void
+    public function triggersSomethingWentWrong(): void
     {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Something went wrong while creating the photograph.');
+
         $envelope = $this->createMock(Envelope::class);
         $envelope
             ->expects($this->once())
@@ -62,9 +65,6 @@ class CreateActionTest extends TestCase
 
         $validator = $this->createStub(ValidatorInterface::class);
 
-        $actual = new CreateAction($bus, $validator)->__invoke($dto);
-
-        $this->assertInstanceOf(JsonResponse::class, $actual);
-        self::assertStringContainsString('Something went wrong while creating the photograph.', $actual->getContent());
+        new CreateAction($bus, $validator)->__invoke($dto);
     }
 }

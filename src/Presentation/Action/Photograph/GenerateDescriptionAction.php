@@ -6,6 +6,7 @@ use App\Application\Query\Photograph\GenerateDescriptionForKnownPhotographUuidQu
 use App\Presentation\DTO\Photograph\UuidInputDTO;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -38,14 +39,10 @@ class GenerateDescriptionAction
         }
 
         $envelope = $this->bus->dispatch($query);
-        $handled = $envelope->last(HandledStamp::class);
-        $description = $handled?->getResult();
+        $description = $envelope->last(HandledStamp::class)?->getResult();
 
         if (!is_string($description)) {
-            return new JsonResponse(
-                data: ['errors' => 'Something went wrong while generating the description.'],
-                status: Response::HTTP_CONFLICT,
-            );
+            throw new HttpException(Response::HTTP_INTERNAL_SERVER_ERROR, 'Something went wrong while generating the description.');
         }
 
         return new JsonResponse([

@@ -8,6 +8,7 @@ use App\Presentation\DTO\Photograph\UuidInputDTO;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -22,8 +23,11 @@ class GenerateDescriptionActionTest extends TestCase
      * @throws ExceptionInterface
      */
     #[Test]
-    public function returnsSomethingWentWrongWhenValueIsNotInstanceOfChangePhotographStatus(): void
+    public function triggersSomethingWentWrong(): void
     {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Something went wrong while generating the description.');
+
         $dto = $this->createMock(UuidInputDTO::class);
         $dto
             ->expects($this->once())
@@ -46,10 +50,7 @@ class GenerateDescriptionActionTest extends TestCase
 
         $validator = $this->createStub(ValidatorInterface::class);
 
-        $actual = new GenerateDescriptionAction($bus, $validator)->__invoke($dto);
-
-        $this->assertInstanceOf(JsonResponse::class, $actual);
-        self::assertStringContainsString('Something went wrong while generating the description.', $actual->getContent());
+        new GenerateDescriptionAction($bus, $validator)->__invoke($dto);
     }
 
     /**
